@@ -110,7 +110,103 @@ await t('何もしないと見習い・失敗の数・もう一回で最初か�
   expect(await p.locator('#bPost').isVisible(), 'X ボタン'); expect(await p.locator('#tmSupport').count() === 1, '支援リンク')
   await p.click('#bAgain'); await p.waitForTimeout(200)
   const s = await p.evaluate(() => ({ st: window.mochi.state, T: window.mochi.T, sales: window.mochi.G.sales, q: window.mochi.queue.length }))
-  expect(s.st === 'play' && s.T > 59 && s.sales === 0 && s.q === 4, JSON.stringify(s))
+  expect(s.st === 'play' && s.T > 89 && s.sales === 0 && s.q === 4, JSON.stringify(s))
+  expect(!p.errs.length, p.errs.join(' | ')); await p.context().close(); return r
+})
+
+await t('叩き続けると: 4回目で桶を振り上げて予兆→5回目で桶を投げつけて帰る→「相方が帰った」の結果', async () => {
+  const p = await open(cb, { hasTouch: true, isMobile: true })
+  await p.click('#bStart'); await p.waitForTimeout(200)
+  const seen = []
+  for (let n = 1; n <= 5; n++) {
+    await p.waitForFunction(() => window.mochi.state === 'play' && window.mochi.G.freeze <= 0, null, { timeout: 8000 })
+    await waitPh(p, 'in', 15000); await p.touchscreen.tap(60, 620)
+    await p.waitForFunction(n => window.mochi.G.slaps >= n, n, { timeout: 3000 })
+    seen.push(await p.evaluate(() => ({ st: window.mochi.state, react: window.mochi.Q.react, omen: !!window.mochi.Q.omen })))
+    if (n === 4) {
+      // 予兆: 桶を手に持って頭の上へ上げる。その後は怒りマークが出たまま、こちらをにらむ
+      await p.waitForFunction(() => window.mochi.Q.ph === 'react' && window.mochi.Q.t > 1.5, null, { timeout: 4000 })
+      const up = await p.evaluate(() => window.__bucketY())
+      expect(up > 1.2, '桶が上がっていない ' + up)
+      await p.waitForFunction(() => window.mochi.Q.ph !== 'react', null, { timeout: 4000 })
+      const after = await p.evaluate(() => ({ y: window.__bucketY(), vein: window.__veinOn(), st: window.mochi.state }))
+      expect(after.y < 0.2 && after.vein && after.st === 'play', '予兆の後 ' + JSON.stringify(after))
+      await p.screenshot({ path: `${ROOT}/shots/v-omen.png` })
+    }
+  }
+  expect(seen[3].react === 'warn' && seen[3].omen && seen[3].st === 'play', '4回目 ' + JSON.stringify(seen[3]))
+  expect(seen[4].st === 'rage', '5回目 ' + JSON.stringify(seen[4]))
+  // ブチギレ中はタップしても振れない・時間が止まる
+  const T0 = await p.evaluate(() => window.mochi.T)
+  await p.touchscreen.tap(200, 500); await p.waitForTimeout(300)
+  expect(await p.evaluate(() => window.mochi.P.ph) === 'stuck', '怒っている間に振れた')
+  await p.waitForFunction(() => !document.getElementById('splash').hidden, null, { timeout: 5000 })
+  await p.screenshot({ path: `${ROOT}/shots/v-splash.png` })
+  await p.waitForFunction(() => window.mochi.state === 'res', null, { timeout: 12000 }); await p.waitForTimeout(500)
+  const r = await p.evaluate(() => ({ T: window.mochi.T, home: window.mochi.lastRes.home, rank: document.getElementById('rank').textContent, say: document.getElementById('rSay').textContent, hm: !!document.querySelector('#stamps i.hm.on'), ranksGot: JSON.parse(localStorage.getItem('mochi_ranks') || '[]').length }))
+  expect(Math.abs(r.T - T0) < 0.01, '時間が進んだ'); expect(r.home && r.rank === '相方が帰った' && /相方「/.test(r.say) && r.hm && r.ranksGot === 0, JSON.stringify(r))
+  const share = await p.evaluate(() => { let u = ''; window.open = x => { u = x }; document.getElementById('bPost').click(); return decodeURIComponent(u) })
+  expect(/桶を投げつけられた/.test(share) && /相方は帰った/.test(share) && share.includes('#高速餅つき遊戯'), share)
+  const bad = await fit(p); expect(!bad.length, '結果がはみ出す ' + bad.join())
+  await p.screenshot({ path: `${ROOT}/shots/v-home-res.png` })
+  // もう一回で相方が戻る
+  await p.click('#bAgain'); await p.waitForTimeout(300)
+  const s = await p.evaluate(() => ({ st: window.mochi.state, slaps: window.mochi.G.slaps, omen: !!window.mochi.Q.omen, vein: window.__veinOn(), by: window.__bucketY(), splash: document.getElementById('splash').hidden }))
+  expect(s.st === 'play' && s.slaps === 0 && !s.omen && !s.vein && s.by < 0.2 && s.splash, 'もう一回 ' + JSON.stringify(s))
+  expect(!p.errs.length, p.errs.join(' | ')); await p.context().close(); return { seen: seen.map(x => x.react || x.st), ...r }
+})
+
+await t('4回で止めれば帰らない（最後まで遊べてランクが付く）', async () => {
+  const p = await open(cb)
+  await p.click('#bStart')
+  const r = await p.evaluate(() => {
+    const m = window.mochi; m.dbg.pause(); let k = 0
+    while (m.G.slaps < 4 && k++ < 30000) { if (m.Q.ph === 'in' && m.P.ph === 'up') m.swing(); m.dbg.sim(1) }
+    // あとは手が無い時だけ振る
+    while (m.state === 'play' && k++ < 60000) { if (m.P.ph === 'up' && !m.partnerDangerSoon(m.DOWN + 0.05)) m.swing(); m.dbg.sim(1) }
+    m.dbg.resume(); return { st: m.state, slaps: m.G.slaps, home: !!m.G.home }
+  })
+  await p.waitForFunction(() => window.mochi.state === 'res', null, { timeout: 8000 })
+  const q = await p.evaluate(() => ({ rank: document.getElementById('rank').textContent, home: window.mochi.lastRes.home }))
+  expect(r.slaps === 4 && !r.home && !q.home && q.rank !== '相方が帰った', JSON.stringify({ r, q }))
+  expect(!p.errs.length, p.errs.join(' | ')); await p.context().close(); return { ...r, ...q }
+})
+
+await t('残り0.05秒で振っても当たってから終わる・飛んでいる餅は渡してから終わる', async () => {
+  const p = await open(cb)
+  await p.click('#bStart')
+  const r = await p.evaluate(() => {
+    const m = window.mochi; m.dbg.pause(); let k = 0
+    // 手が無い時だけ振り、餅が飛んでいる最中に残りを0.05秒にする
+    while (k++ < 20000 && !(m.G.made > 0 && m.queue.length)) { if (m.P.ph === 'up' && !m.partnerDangerSoon(m.DOWN + 0.05)) m.swing(); m.dbg.sim(1) }
+    const sales0 = m.G.sales
+    while (m.P.ph !== 'up' || m.partnerDangerSoon(m.DOWN + 0.1)) m.dbg.sim(1)
+    const hits0 = m.G.hits + m.G.slaps; m.T = 0.05; m.swing()
+    while (m.state === 'play' && k++ < 40000) m.dbg.sim(1)
+    m.dbg.resume(); return { hit: m.G.hits + m.G.slaps - hits0, st: m.state, sales0, sales: m.G.sales }
+  })
+  expect(r.hit === 1 && (r.st === 'end' || r.st === 'rage'), JSON.stringify(r))
+  await p.waitForFunction(() => window.mochi.state === 'res', null, { timeout: 12000 })
+  // 飛んでいる最中に終わっても、先頭のお客に渡って売上に入る
+  await p.click('#bAgain')
+  const f = await p.evaluate(() => {
+    const m = window.mochi; m.dbg.pause(); let k = 0
+    while (m.G.made < 1 && k++ < 20000) { if (m.P.ph === 'up' && !m.partnerDangerSoon(m.DOWN + 0.05)) m.swing(); m.dbg.sim(1) }
+    const s0 = m.G.served; m.finish(); m.dbg.resume(); return { s0, s1: m.G.served, sales: m.G.sales }
+  })
+  expect(f.s1 === f.s0 + 1 && f.sales > 0, JSON.stringify(f))
+  await p.waitForFunction(() => window.mochi.state === 'res', null, { timeout: 12000 })
+  expect(!p.errs.length, p.errs.join(' | ')); await p.context().close(); return { ...r, fly: f }
+})
+
+await t('英語: 帰った終わり方の見出しと共有文', async () => {
+  const p = await open(cb)
+  await p.click('#bLang'); await p.click('#bStart')
+  await p.evaluate(() => { const m = window.mochi; m.dbg.pause(); let k = 0; while (m.state === 'play' && k++ < 40000) { if (m.Q.ph === 'in' && m.P.ph === 'up') m.swing(); m.dbg.sim(1) } m.dbg.resume() })
+  await p.waitForFunction(() => window.mochi.state === 'res', null, { timeout: 15000 }); await p.waitForTimeout(400)
+  const r = await p.evaluate(() => ({ rank: document.getElementById('rank').textContent, w: document.getElementById('rank').scrollWidth, cw: document.getElementById('rank').clientWidth }))
+  const share = await p.evaluate(() => { let u = ''; window.open = x => { u = x }; document.getElementById('bPost').click(); return decodeURIComponent(u) })
+  expect(r.rank === 'Partner went home' && r.w <= r.cw + 1 && /went home/.test(share), JSON.stringify(r) + share)
   expect(!p.errs.length, p.errs.join(' | ')); await p.context().close(); return r
 })
 

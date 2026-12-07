@@ -26,3 +26,9 @@
 - assets/character-*.glb・assets/Textures/colormap.png: Mini Characters / Kenney / CC0
 - assets/deer.glb: Deer / Quaternius / CC0（Animated Animal Pack）
 - lib/: three.js（MIT）
+- snd/splash1.mp3: 100 CC0 SFX / rubberduck / CC0
+- snd/splash2.mp3: 100 CC0 SFX / rubberduck / CC0
+- snd/swish.mp3: Swishes Sound Pack / artisticdude / CC0
+- snd/clatter.mp3: 75 CC0 breaking / falling / hit sfx / rubberduck / CC0
+- snd/step1.mp3: 100 CC0 SFX #2 / rubberduck / CC0
+- snd/step2.mp3: 100 CC0 SFX #2 / rubberduck / CC0
