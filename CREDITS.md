@@ -1,0 +1,28 @@
+- snd/wood1.mp3: 75 CC0 breaking / falling / hit sfx / rubberduck / CC0
+- snd/wood2.mp3: 75 CC0 breaking / falling / hit sfx / rubberduck / CC0
+- snd/wood3.mp3: 100 CC0 SFX #2 / rubberduck / CC0
+- snd/slime1.mp3: 40 CC0 water / splash / slime SFX / rubberduck / CC0
+- snd/slime2.mp3: 40 CC0 water / splash / slime SFX / rubberduck / CC0
+- snd/slime3.mp3: 40 CC0 water / splash / slime SFX / rubberduck / CC0
+- snd/stretch1.mp3: 40 CC0 water / splash / slime SFX / rubberduck / CC0
+- snd/stretch2.mp3: 40 CC0 water / splash / slime SFX / rubberduck / CC0
+- snd/dip1.mp3: 40 CC0 water / splash / slime SFX / rubberduck / CC0
+- snd/dip2.mp3: 40 CC0 water / splash / slime SFX / rubberduck / CC0
+- snd/bonk1.mp3: Thwack Sounds / AntumDeluge / CC0
+- snd/bonk2.mp3: Thwack Sounds / AntumDeluge / CC0
+- snd/squeak1.mp3: Squeak toy sounds / bart / CC0
+- snd/squeak2.mp3: Squeak toy sounds / bart / CC0
+- snd/order.mp3: Bell dings/chimes / PWL / CC0
+- snd/ooh.mp3: File:WWS FootballAustriavs.Sweden.ogg（切り出し） / Work With Sounds / Torsten Nilsson / CC BY 4.0
+- snd/roar.mp3: File:WWS FootballAustriavs.Sweden.ogg（切り出し） / Work With Sounds / Torsten Nilsson / CC BY 4.0
+- snd/don.mp3: File:02_Taiko2_(short).oga (切り出し) / Scott Harding / CC0
+- snd/don2.mp3: File:02_Taiko2_(short).oga (切り出し) / Scott Harding / CC0
+- snd/end.mp3: 85 Short music jingles / Kenney / CC0
+- snd/rank.mp3: 85 Short music jingles / Kenney / CC0
+- snd/bgm.mp3: Hot Springs Town / Kistol / CC0
+- snd/crowd.mp3: Crowd Shouting/Speaking Ambience / StarNinjas / CC0
+- snd/grunt1〜4.mp3（切り出し）: Little Grunts / crueltyinc / CC0
+- snd/applause.mp3（切り出し）: Applause in a large hall or church / eXpl0it3r / CC0
+- assets/character-*.glb・assets/Textures/colormap.png: Mini Characters / Kenney / CC0
+- assets/deer.glb: Deer / Quaternius / CC0（Animated Animal Pack）
+- lib/: three.js（MIT）

@@ -1,0 +1,9 @@
+node_modules
+.DS_Store
+shots/
+_raw/
+node_modules
+shots/
+_raw/
+PROGRESS.md
+art/prompts/
