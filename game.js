@@ -218,7 +218,17 @@ let deer = null
 
 // ---------------- カメラ ----------------
 const camBase = new THREE.Vector3(), camLook = new THREE.Vector3(0.05, 0.95, -0.9)
-let shakeT = 0, shakeA = 0, punch = 0, resK = 0
+let shakeT = 0, shakeA = 0, punch = 0, resK = 0, titleBox = null, viewOff = false
+const TITLE_C = new THREE.Vector3(0.05, 0.85, 0)
+function placeTitle() {
+  // 題名の「字」の下端（行の箱でなく字）とボタンの列の上端を測る。広告が後から入っても測り直す
+  const W = canvas.clientWidth, H = canvas.clientHeight
+  const r = document.createRange(); r.selectNodeContents($('tS')); const rs = [...r.getClientRects()]
+  const y0 = (rs.length ? Math.max(...rs.map(x => x.bottom)) : $('ttl').getBoundingClientRect().bottom) + 6
+  const top = [$('bestT'), $('bStart')].map(e => e.getBoundingClientRect()).filter(b => b.height > 0).map(b => b.top)
+  const y1 = Math.min(...top) - 6
+  titleBox = { y0, y1, W, H }
+}
 const RES_CAM = new THREE.Vector3(0.15, 2.5, 6.4), RES_LOOK = new THREE.Vector3(0.2, -0.75, 0)
 function resize() {
   const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight
@@ -234,16 +244,28 @@ function resize() {
 let lastW = 0, lastH = 0
 function placeCam(dt) {
   const w = canvas.clientWidth, h = canvas.clientHeight
-  if (w !== lastW || h !== lastH) { lastW = w; lastH = h; resize() }
+  if (w !== lastW || h !== lastH) { lastW = w; lastH = h; resize(); if (state === 'title') placeTitle() }
   const ov = window.mochi && window.mochi.camOv; if (ov) { camera.position.set(...ov.p); camera.lookAt(...ov.l); return }
+  if (state === 'title' && titleBox) {
+    // タイトル: 題名の字の下端からボタンの上端までの空きに、臼と二人を収める
+    const { y0, y1, W, H } = titleBox, h = Math.max(80, y1 - y0), t = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))
+    const d = Math.max(1.25 * H / (h * t), 1.75 / (t * camera.aspect * 0.95))
+    const dir = tmpV.copy(camBase).sub(camLook).normalize()
+    camera.position.copy(TITLE_C).addScaledVector(dir, d); camera.lookAt(TITLE_C)
+    camera.setViewOffset(W, H, 0, H / 2 - (y0 + y1) / 2, W, H); viewOff = true
+    return
+  }
+  if (viewOff) { camera.clearViewOffset(); viewOff = false }
   camera.position.copy(camBase)
   if (state === 'res' || state === 'end') { camera.position.lerpVectors(camBase, RES_CAM, ease(resK)) }
   if (shakeT > 0) { shakeT -= dt; const a = shakeA * Math.max(0, shakeT) * 3; camera.position.x += (Math.random() - 0.5) * a; camera.position.y += (Math.random() - 0.5) * a }
   punch *= Math.pow(0.001, dt); camera.position.multiplyScalar(1 - punch * 0.012)
   if (state === 'res' || state === 'end') { resK = Math.min(1, resK + dt * 1.5); tmpV.lerpVectors(camLook, RES_LOOK, ease(resK)); camera.lookAt(tmpV) } else { resK = 0; camera.lookAt(camLook) }
 }
-addEventListener('resize', () => { lastW = 0 })
-if (window.visualViewport) visualViewport.addEventListener('resize', () => { lastW = 0 })
+addEventListener('resize', () => { lastW = 0; if (state === 'title') requestAnimationFrame(placeTitle) })
+new MutationObserver(() => { if (state === 'title') requestAnimationFrame(placeTitle) }).observe($('vTitle'), { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class', 'hidden'] })
+if (window.visualViewport) visualViewport.addEventListener('resize', () => { lastW = 0; if (state === 'title') requestAnimationFrame(placeTitle) })
+new MutationObserver(() => { if (state === 'title') requestAnimationFrame(placeTitle) }).observe($('vTitle'), { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class', 'hidden'] })
 
 // ---------------- 粒（打ち粉・水しぶき・餅のかけら・星） ----------------
 const parts = []
@@ -781,7 +803,7 @@ function renderResult() {
   $('bAgain').textContent = T_.again
 }
 function toTitle() {
-  state = 'title'; show('vTitle'); resetGame(); hud(true)
+  state = 'title'; show('vTitle'); resetGame(); hud(true); requestAnimationFrame(placeTitle)
   Snd.loop('crowd', null)
 }
 function applyLang() {
