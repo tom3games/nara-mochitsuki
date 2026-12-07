@@ -6,7 +6,7 @@ window.RANKS = [
   { min: 7500, ja: '一人前の職人', en: 'Journeyman' },
   { min: 15000, ja: '奈良の名人', en: 'Master of Nara' },
   { min: 25000, ja: '高速餅つきの神', en: 'God of Speed Pounding' },
-  { min: 37000, ja: '奈良の伝説', en: 'Legend of Nara' },
+  { min: 39000, ja: '奈良の伝説', en: 'Legend of Nara' },
 ]
 window.TXT = {
   ja: {
