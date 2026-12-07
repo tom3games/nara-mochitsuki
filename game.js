@@ -674,6 +674,8 @@ function stepFx(dt) {
   mochi.scale.set(1 + s * 0.28, 0.42 * (1 - s * 0.45) + f * 0.06, 1 + s * 0.28)
   mochi.rotation.y += (Q.ph === 'in' ? dt * 2.5 : 0)
   mochi.position.x = f * 0.03
+  // 完成度: つくほど米粒の黄みが抜けて白くつややかになり、少しふくらむ
+  { const k = clamp(G.prog || 0, 0, 1); mochiMat.color.setRGB(lerp(0.93, 1, k), lerp(0.87, 0.99, k), lerp(0.74, 0.96, k)); mochiMat.clearcoat = 0.15 + k * 0.5; mochi.scale.x *= 1 + k * 0.08; mochi.scale.z *= 1 + k * 0.08 }
   // 杵にくっついて伸びる
   if (stretchT > 0 && (P.ph === 'rise' || P.ph === 'hit')) {
     stretchT -= dt
