@@ -140,7 +140,7 @@ function kineModel(m1, m2) {
 const kinePivot = new THREE.Group(); scene.add(kinePivot)
 const kine = kineModel(kineMat, kineHeadMat); kinePivot.add(kine)
 const ghosts = []
-for (let i = 0; i < 4; i++) { const m = new THREE.MeshBasicMaterial({ color: 0xfff6e0, transparent: true, opacity: 0, depthWrite: false }); const g = kineModel(m, m); g.traverse(o => { o.castShadow = false }); kinePivot.add(g); ghosts.push({ g, m }) }
+for (let i = 0; i < 7; i++) { const m = new THREE.MeshBasicMaterial({ color: 0xfff6e0, transparent: true, opacity: 0, depthWrite: false }); const g = kineModel(m, m); g.traverse(o => { o.castShadow = false }); kinePivot.add(g); ghosts.push({ g, m }) }
 const PIV_H = 1.0
 // 杵が当たった時に頭の下面が餅の上に来る角度と距離（説明: 柄の角度 A_HIT・柄の長さ KINE_L・頭の半分 HEAD_H/2）
 const A_HIT = -0.06, A_UP = 1.5
@@ -304,7 +304,8 @@ for (let i = 0; i < 8; i++) { const m = mesh(new THREE.SphereGeometry(0.11, 16, 
 const trayMochi = []; for (let i = 0; i < 6; i++) { const m = mesh(new THREE.SphereGeometry(0.09, 14, 8), mochiMat, TRAY_POS.x + (i % 3 - 1) * 0.16, TRAY_POS.y, TRAY_POS.z + (i / 3 | 0) * 0.14 - 0.06); m.scale.y = 0.65; m.visible = false; trayMochi.push(m) }
 
 // ---------------- ゲームの状態 ----------------
-const GAME_T = 90, DOWN = 0.12, HITSTOP = 0.05
+const GAME_T = 90
+let DOWN = 0.1, HITSTOP = 0.03
 let state = 'load', paused = false, stepN = 0
 let T = GAME_T, el = 0
 const G = {}
@@ -312,16 +313,16 @@ function resetGame() {
   Object.assign(G, { served: 0, ordered: 0, sales: 0, combo: 0, maxCombo: 0, slaps: 0, lost: 0, prog: 0, near: 0, stock: 0, made: 0, freeze: 0, nearBonus: 0, rushT: 0, deerT: 0, idleSince: 0, hits: 0 })
   T = GAME_T; el = 0
   P.ph = 'up'; P.t = 0; P.q = false; P.a = A_UP
-  Object.assign(Q, { ph: 'idle', t: 0, T: 0, next: 0.9, idleT: 0, feint: false, dbl: false, wary: 0, lastOut: -9, react: null, x: 0, y: 0, spin: 0, mood: 0 })
+  Object.assign(Q, { ph: 'idle', t: 0, T: 0, next: 0.45, idleT: 0, feint: false, dbl: false, wary: 0, lastOut: -9, react: null, x: 0, y: 0, spin: 0, mood: 0 })
   for (const c of crowd) hideCust(c)
   leaving.length = 0; if (deer) { deer.on = false; deer.o.visible = false }
-  queue.length = 0; spawnT = 3.5
+  queue.length = 0; spawnT = 2.2
   events = planEvents()
   for (const n of [3, 2, 4, 1]) addCustomer(n, { instant: true })
   for (const f of flyMochi) { f.t = -1; f.m.visible = false }
   for (const m of trayMochi) m.visible = false
   bump.visible = false; for (const s of stars) s.visible = false
-  G.home = false; Q.omen = false; RG.t = 0
+  G.home = false; Q.omen = false; RG.t = 0; G.heat = 0.6; G.beatN = 0; G.spd = 0; setTempo()
   bucket.visible = true; bucket.position.copy(BUCKET_HOME); bucket.rotation.set(0, 0, 0); bucketWater.visible = true
   vein.visible = false; hideSplash(); resetBand()
   if (partner) { partner.visible = true; pArm.arm.visible = pArm.hand.visible = true }
@@ -341,11 +342,18 @@ function swing() {
 // 相方（返し手）
 const Q = { ph: 'idle', t: 0 }
 // 経過の割合（後半ほど急に上がる）。相方の速さ・お客の間隔はこれで決まる
+// 一拍の長さ。最初から1秒に2回、終わりは1秒に3.6回。相方の手の出し入れも、杵の上げ下げも、この拍に合わせて速くなる
+const beatAt = e => lerp(0.5, 0.28, clamp(e / GAME_T, 0, 1))
+let BEAT = 0.5
+function setTempo() {
+  BEAT = state === 'play' || state === 'rage' ? beatAt(el) : 0.5
+  DOWN = clamp(BEAT * 0.26, 0.065, 0.11); HITSTOP = clamp(BEAT * 0.07, 0.015, 0.035)
+}
 const tNow = () => Math.pow(clamp(el / GAME_T, 0, 1), 1.5)
 const lvNow = () => clamp(tNow() * 0.85 + Math.min(G.combo || 0, 30) / 30 * 0.15, 0, 1)
 function partnerDanger() {
   if (Q.ph === 'in') return true
-  if (Q.ph === 'out' && Q.t < 0.08) return true
+  if (Q.ph === 'out' && Q.t < Q.T * 0.5) return true
   if (Q.ph === 'tel' && !Q.feint && Q.t > Q.T * 0.93) return true
   return false
 }
@@ -353,15 +361,15 @@ function startTel() {
   const lv = lvNow(), distracted = G.deerT > 0
   Q.ph = 'tel'; Q.t = 0
   // 叩いた直後と、本気で怒っている間（4回目から）は慎重になる＝予備動作が長い
-  Q.T = lerp(0.66, 0.3, lv) * (Q.wary > 0 || Q.omen ? 1.3 : 1) * (distracted ? rnd(0.8, 1.4) : rnd(0.92, 1.08))
-  // 4回目の後は「次やったら帰る」ので、0.3秒遅れて見る人でも避けられる長さ（0.5秒）を下回らない
-  if (Q.omen) Q.T = Math.max(Q.T, 0.5)
-  const pf = state === 'title' ? 0 : (el < 20 ? 0 : lerp(0.06, 0.26, lv)) + (distracted ? 0.3 : 0)
+  Q.T = BEAT * lerp(0.4, 0.24, clamp(el / GAME_T, 0, 1)) * (Q.wary > 0 || Q.omen ? 1.35 : 1) * (distracted ? rnd(0.8, 1.5) : rnd(0.94, 1.06))
+  // 4回目の後は「次やったら帰る」ので、0.3秒遅れて見る人でも避けられる長さ（0.45秒）を下回らない
+  if (Q.omen) Q.T = Math.max(Q.T, 0.45)
+  const pf = state === 'title' ? 0 : (el < 10 ? 0 : lerp(0.08, 0.3, clamp(el / GAME_T, 0, 1))) + (distracted ? 0.3 : 0)
   Q.feint = Math.random() < pf
   Q.dipped = false
 }
 function partnerAfterStrike() {
-  if (Q.ph !== 'idle') return
+  if (Q.ph !== 'idle' || state === 'play') return
   const lv = lvNow()
   if (Math.random() < lerp(0.82, 0.7, lv) || state === 'title') Q.next = rnd(0.04, 0.2) * (G.deerT > 0 ? rnd(1, 3) : 1)
   else Q.next = -1
@@ -393,7 +401,7 @@ function makeCust(i) {
 function hideCust(c) { c.on = false; c.o.visible = false }
 function addCustomer(n, o = {}) {
   const c = crowd.find(c => !c.on) || null
-  const pat = lerp(26, 15, tNow()) * (o.vip ? 0.55 : 1) * rnd(0.9, 1.1)
+  const pat = lerp(17, 10, clamp(el / GAME_T, 0, 1)) * (o.vip ? 0.55 : 1) * rnd(0.9, 1.1)
   const cu = { n, got: 0, pat, patMax: pat, vip: !!o.vip, c, st: 'in', pos: (o.instant ? QPOS(queue.length) : ENTRY.clone().add(new THREE.Vector3(rnd(-1, 1), 0, rnd(-1, 1)))), price: o.vip ? 900 : 300, t: 0 }
   if (c) { c.on = true; c.o.visible = true; c.o.position.copy(cu.pos); c.cu = cu; drawBadge(Object.assign(c, { n, got: 0, pat, patMax: pat, vip: cu.vip })); c.sp.visible = true; c.play('walk') }
   queue.push(cu); G.ordered += n
@@ -443,10 +451,12 @@ function impact() {
   if (partnerDanger()) return slap(head)
   // 成功
   const now = el, sinceOut = now - Q.lastOut
-  const close = sinceOut < 0.16 || (Q.ph === 'tel' && !Q.feint && Q.T - Q.t < 0.2)
+  const close = sinceOut < BEAT * 0.32 || (Q.ph === 'tel' && !Q.feint && Q.T - Q.t < BEAT * 0.3)
   G.combo++; G.maxCombo = Math.max(G.maxCombo, G.combo); G.hits++
   let add = G.combo >= 20 ? 0.34 : G.combo >= 8 ? 0.3 : 0.25
   if (close) { add += 0.1; G.near++; G.nearBonus += 80 }
+  // 急がないと餅が冷めて固くなる（熱いほどよく伸びる）
+  add *= lerp(0.45, 1.1, G.heat); G.heat = Math.min(1, G.heat + 0.3)
   G.prog += add
   squash = 1; punch = close ? 1.6 : 1
   burst(head, close ? 14 : 7, close ? 'gold' : 'flour', close ? 2.4 : 1.6, close ? 0.035 : 0.028)
@@ -460,7 +470,7 @@ function impact() {
 }
 function complete() {
   G.made++
-  const price = 300 * (1 + Math.min(G.combo, 40) * 0.0125)
+  const price = 300 * (1 + Math.min(G.combo, 50) * 0.02)
   const f = flyMochi.find(f => f.t < 0); if (f) { f.t = 0; f.m.visible = true; f.price = price + G.nearBonus; f.from = new THREE.Vector3(USU.x, MOCHI_TOP + 0.05, USU.z) }
   else { G.stock++; G.sales += Math.round(price) }
   G.nearBonus = 0
@@ -478,15 +488,15 @@ function give(cu, price) {
   if (cu.got >= cu.n) leave(cu, true)
 }
 // この回数目に手を叩くと、相方はブチギレて桶を投げつけて帰る。1つ手前で桶を振り上げて見せる（予兆）
-const RAGE_AT = 5
+const RAGE_AT = 5, RK = 0.6   // RK: 叩いた時の止まりを短く（流れを止めない）
 function slap(head) {
   G.slaps++; G.combo = 0; G.prog = Math.max(0, G.prog - 0.4); comboPop()
   if (G.slaps >= RAGE_AT) return rage(head)
   const kind = G.slaps === 1 ? 'jump' : G.slaps === 2 ? 'hop' : G.slaps === 3 ? 'fly' : G.slaps === RAGE_AT - 1 ? 'warn' : ['jump', 'hop', 'fly', 'fly'][rint(0, 3)]
-  const dur = kind === 'warn' ? 2.5 : kind === 'fly' ? 1.7 : kind === 'hop' ? 1.35 : 1.15
-  if (kind === 'warn') { Q.omen = true; Snd.play('clatter', { vol: 0.9, delay: 1.95 }); Snd.play('slime', { vol: 0.7, delay: 1.97 }); Snd.play('grunt', { vol: 1, delay: 0.75, rate: 0.82 }) }
+  const dur = RK * (kind === 'warn' ? 2.5 : kind === 'fly' ? 1.7 : kind === 'hop' ? 1.35 : 1.15)
+  if (kind === 'warn') { Q.omen = true; Snd.play('clatter', { vol: 0.9, delay: 1.95 * RK }); Snd.play('slime', { vol: 0.7, delay: 1.97 * RK }); Snd.play('grunt', { vol: 1, delay: 0.75 * RK, rate: 0.82 }) }
   Q.ph = 'react'; Q.t = 0; Q.T = dur; Q.react = kind; Q.feint = false
-  G.freeze = dur * 0.82
+  G.freeze = dur * 0.78
   P.ph = 'stuck'; P.t = 0
   squash = 0.5; shakeT = 0.4; shakeA = 0.14; punch = 2.5
   const f = $('flash'); f.style.transition = 'none'; f.style.opacity = '0.5'; requestAnimationFrame(() => { f.style.transition = 'opacity .35s'; f.style.opacity = '0' })
@@ -594,7 +604,10 @@ const tmpV = new THREE.Vector3(), tmpV2 = new THREE.Vector3()
 function simStep(dt) {
   stepN++
   const playing = state === 'play'
+  setTempo()
   if (playing) {
+    G.heat = Math.max(0, G.heat - dt * 0.5)
+    const spT = G.idleSince < 0.7 ? clamp((G.combo - 3) / 14, 0, 1) : 0; G.spd += (spT - G.spd) * Math.min(1, dt * (spT > G.spd ? 4 : 2.5))
     if (G.freeze > 0) G.freeze -= dt
     else { T -= dt; el += dt }
     if (T <= 0) { T = 0; if (P.ph !== 'down' && P.ph !== 'hit' && state === 'play') return finish() }
@@ -603,9 +616,9 @@ function simStep(dt) {
     // 新しいお客
     spawnT -= dt * (G.rushT > 0 ? 2.2 : 1)
     if (spawnT <= 0) {
-      const n = el < 22 ? rint(1, 2) : rint(1, 3)
+      const n = el < 15 ? rint(1, 2) : rint(1, 3)
       addCustomer(n); if (el > 6) notify('new', L().ev.new[0], '+' + n + L().ev.new[1]); Snd.play('order', { vol: 0.35, rate: 1.2 })
-      spawnT = lerp(8, 3.4, tNow()) * rnd(0.8, 1.2)
+      spawnT = lerp(3.4, 1.5, clamp(el / GAME_T, 0, 1)) * rnd(0.8, 1.2)
     }
     while (events.length && el >= events[0].t) fireEvent(events.shift().k)
     // 待つお客
@@ -615,7 +628,7 @@ function simStep(dt) {
     }
     if (G.stock > 0 && queue[0] && queue[0].st === 'wait') { G.stock--; give(queue[0], G.stockPrice || 300) }
     // 長く振らないとコンボが冷める
-    G.idleSince += dt; if (G.idleSince > 2.6 && G.combo > 0) { G.combo = 0; comboPop() }
+    G.idleSince += dt; if (G.idleSince > 1.15 && G.combo > 0) { G.combo = 0; comboPop() }
   }
   if (state === 'rage') stepRage(dt)
   stepPounder(dt)
@@ -627,7 +640,7 @@ function simStep(dt) {
 }
 function stepPounder(dt) {
   P.t += dt
-  const rise = P.rise = lerp(0.25, 0.17, clamp((G.combo || 0) / 25, 0, 1))
+  const rise = P.rise = clamp(BEAT * 0.36, 0.1, 0.19)
   if (P.ph === 'up') { P.a = A_UP + Math.sin(stepN * 0.06) * 0.03 }
   else if (P.ph === 'down') {
     const u = clamp(P.t / DOWN, 0, 1); P.a = lerp(P.from, A_HIT, u * u)
@@ -642,7 +655,7 @@ function stepPounder(dt) {
   // 残像（振り下ろしの間だけ）
   for (let i = 0; i < ghosts.length; i++) {
     const gh = ghosts[i]
-    if (P.ph === 'down' || (P.ph === 'hit' && P.t < 0.04)) { const back = (i + 1) * 0.09; gh.g.rotation.z = Math.min(A_UP, P.a + back * (P.ph === 'down' ? 1 + P.t / DOWN : 1)); gh.m.opacity = 0.32 - i * 0.07; gh.g.visible = true }
+    if (P.ph === 'down' || (P.ph === 'hit' && P.t < 0.04)) { const back = (i + 1) * 0.085; gh.g.rotation.z = Math.min(A_UP, P.a + back * (P.ph === 'down' ? 1 + P.t / DOWN : 1)); gh.m.opacity = 0.36 - i * 0.045; gh.g.visible = true }
     else { gh.m.opacity *= 0.7; if (gh.m.opacity < 0.02) gh.g.visible = false }
   }
   kine.rotation.z = P.a
@@ -655,25 +668,25 @@ function stepPartner(dt) {
   if (Q.ph === 'idle') {
     Q.idleT += dt
     if (Q.next >= 0) { Q.next -= dt; if (Q.next < 0) startTel() }
-    else if (Q.idleT > lerp(1.3, 0.5, lv) * (state === 'title' ? 0.6 : 1)) startTel()
+    else if (Q.idleT > BEAT * 2.2 * (state === 'title' ? 0.6 : 1)) startTel()
   } else if (Q.ph === 'tel') {
     if (!Q.dipped && Q.t > Q.T * 0.4) { Q.dipped = true; tmpV.set(bucket.position.x, 0.24, bucket.position.z); burst(tmpV, 5, 'water', 1.2, 0.022); if (state === 'play') Snd.play('dip', { vol: 0.35 }) }
     if (Q.t >= Q.T) {
-      if (Q.feint) { Q.ph = 'feint'; Q.t = 0; Q.T = 0.4 }
-      else { Q.ph = 'in'; Q.t = 0; Q.T = rnd(lerp(0.4, 0.24, lv), lerp(0.56, 0.36, lv)); Q.dbl = false }
+      if (Q.feint) { Q.ph = 'feint'; Q.t = 0; Q.T = BEAT * 0.4 }
+      else { Q.ph = 'in'; Q.t = 0; Q.T = BEAT * rnd(0.38, 0.46); Q.dbl = false; if (state === 'play') { Snd.play('dip', { vol: 0.3, rate: 1.4 }); if ((G.beatN = (G.beatN || 0) + 1) % 2 === 0) Snd.play('grunt', { vol: 0.3, rate: rnd(1.5, 1.8) }) } }
     }
   } else if (Q.ph === 'in') {
     if (Q.t >= Q.T) {
-      if (!Q.dbl && el > 30 && Math.random() < lerp(0.12, 0.24, lv) && state === 'play') { Q.dbl = true; Q.t = 0; Q.T *= 0.75 }
-      else { Q.ph = 'out'; Q.t = 0; Q.T = 0.14 }
+      if (!Q.dbl && el > 25 && Math.random() < lerp(0.1, 0.22, lv) && state === 'play') { Q.dbl = true; Q.t = 0; Q.T *= 0.8 }
+      else { Q.ph = 'out'; Q.t = 0; Q.T = BEAT * 0.15 }
     }
   } else if (Q.ph === 'out') {
-    if (Q.t >= 0.08 && Q.lastOut < el - 0.2) Q.lastOut = el
-    if (Q.t >= Q.T) { Q.ph = 'idle'; Q.t = 0; Q.idleT = 0; Q.next = -1 }
+    if (Q.t >= Q.T * 0.5 && Q.lastOut < el - BEAT * 0.4) Q.lastOut = el
+    if (Q.t >= Q.T) { Q.ph = 'idle'; Q.t = 0; Q.idleT = 0; Q.next = state === 'title' ? rnd(0.04, 0.2) : BEAT * 0.12 * rnd(0.6, 1.4) * (G.deerT > 0 ? rnd(1, 2.5) : 1) }
   } else if (Q.ph === 'feint') {
-    if (Q.t >= Q.T) { Q.ph = 'idle'; Q.t = 0; Q.idleT = 0; Q.next = rnd(0.1, 0.4) }
+    if (Q.t >= Q.T) { Q.ph = 'idle'; Q.t = 0; Q.idleT = 0; Q.next = BEAT * rnd(0.15, 0.4) }
   } else if (Q.ph === 'react') {
-    if (Q.t >= Q.T) { Q.ph = 'idle'; Q.t = 0; Q.idleT = 0; Q.next = Q.react === 'warn' ? 0.9 : 0.5; Q.wary = 3.5; Q.mood = Q.omen ? 99 : 2.5 }
+    if (Q.t >= Q.T) { Q.ph = 'idle'; Q.t = 0; Q.idleT = 0; Q.next = Q.react === 'warn' ? 0.5 : 0.3; Q.wary = 2.5; Q.mood = Q.omen ? 99 : 2 }
   }
   if (Q.mood > 0) Q.mood -= dt
   // 本気で怒っている間（4回目から）: 湯気が立ち続ける
@@ -685,7 +698,7 @@ const P_RIM = new THREE.Vector3(), OVER = new THREE.Vector3(), FLAIL = new THREE
 const CAM_YAW = () => Math.atan2(camBase.x - PARTNER.x, camBase.z - PARTNER.z)
 // 怒った相方。warn: 4回目（半分立って桶を振り上げ、こちらをにらんで置く） / rage: 5回目（立って振り上げ、投げつけ、背を向けて帰る）
 function poseAngry(b, la, ra) {
-  const warn = Q.ph === 'react', t = warn ? Q.t : RG.t
+  const warn = Q.ph === 'react', t = warn ? Q.t / RK : RG.t
   const camYaw = CAM_YAW(), exitYaw = Math.atan2(HOME_EXIT.x - PARTNER.x, HOME_EXIT.z - PARTNER.z)
   let y = 0, legs = -1.45, legSw = 0, lean = 0.2, ry = PARTNER_RY, px = 0, pz = 0, headY = 0, headX = 0, fc = 'pain'
   let raX = -2.4 - Math.sin(t * 30) * 0.4, hold = 0, lift = 0, mode = 'flail', k = 0, wob = 0
@@ -775,7 +788,7 @@ function poseChars(dt) {
   else if (Q.ph === 'out') { const k = ease(u); armX = lerp(-1.6, -0.35, k); lean = lerp(0.25, 0.1, k); fc = 'normal' }
   else if (Q.ph === 'feint') { const k = Math.sin(u * Math.PI); armX = lerp(-1.95, -0.6, ease(u)); lean = lerp(0.22, 0.1, ease(u)); headX = k * 0.25; fc = 'focus' }
   else if (Q.ph === 'react') {
-    const k = Q.react, t = Q.t
+    const k = Q.react, t = Q.t / RK
     fc = t < 0.55 ? 'pain' : 'angry'
     armX = -2.6 + Math.sin(t * 30) * 0.4; armZ = -0.3
     if (k === 'jump') { const h = Math.max(0, Math.sin(Math.min(t / 0.7, 1) * Math.PI)); y = h * 0.75; spin = Math.min(t / 0.7, 1) * Math.PI * 2 }
@@ -788,7 +801,7 @@ function poseChars(dt) {
   }
   if (G.deerT > 0 && deer && deer.on && Q.ph !== 'react') headY = -0.4
   if (Q.faceT > 0 && Q.ph !== 'react') fc = 'panic'
-  la.rotation.set(-ARM_S * armX, 0, armZ); la.scale.setScalar(0.01); ra.rotation.set(-ARM_S * (Q.ph === 'react' ? -2.4 - Math.sin(Q.t * 30) * 0.4 : -0.45), 0, 0.2)
+  la.rotation.set(-ARM_S * armX, 0, armZ); la.scale.setScalar(0.01); ra.rotation.set(-ARM_S * (Q.ph === 'react' ? -2.4 - Math.sin(Q.t / RK * 30) * 0.4 : -0.45), 0, 0.2)
   b.torso.rotation.x = lean; b.head.rotation.set(headX - lean * 0.6, headY, 0)
   b['leg-left'].rotation.x = -1.45; b['leg-right'].rotation.x = -1.45
   partner.position.set(PARTNER.x + px, PARTNER_Y + y, PARTNER.z + pz)
@@ -808,7 +821,7 @@ function poseChars(dt) {
     else if (Q.ph === 'in') { const k = Q.t / Q.T; w.copy(P_IN); w.x += Math.sin(k * Math.PI * 2) * 0.1; w.z += Math.cos(k * Math.PI * 2) * 0.06 - 0.03; w.y += Math.sin(k * Math.PI) * 0.03 }
     else if (Q.ph === 'out') w.lerpVectors(P_IN, P_REST, ease(u))
     else if (Q.ph === 'feint') { const k = Math.sin(u * Math.PI); w.lerpVectors(P_HOVER, P_REST, ease(u)); w.y += k * 0.15 }
-    else if (Q.ph === 'react') { la.getWorldPosition(SH); w.copy(SH); w.y += 0.45 + Math.sin(Q.t * 30) * 0.08; w.x += 0.1 }
+    else if (Q.ph === 'react') { la.getWorldPosition(SH); w.copy(SH); w.y += 0.45 + Math.sin(Q.t / RK * 30) * 0.08; w.x += 0.1 }
     if (Q.ph !== 'tel' || u >= 0.4) {} 
     la.getWorldPosition(SH)
     setArm(pArm, SH, w, 0.12)
@@ -935,7 +948,7 @@ function titleBot(dt) {
 function partnerDangerSoon(t) {
   if (partnerDanger()) return true
   if (Q.ph === 'tel' && !Q.feint && Q.T * 0.93 - Q.t < t) return true
-  if (Q.ph === 'idle' && Q.next >= 0 && Q.next + 0.3 * 0.93 < t) return true
+  if (Q.ph === 'idle' && Q.next >= 0 && Q.next + BEAT * 0.3 * 0.93 < t) return true
   return false
 }
 
@@ -1068,8 +1081,13 @@ function render(d) {
   placeCam(d)
   if (state === 'play') {
     hud()
-    const r = el > 82 ? 1.24 : el > 72 ? 1.16 : el > 55 ? 1.08 : 1; if (r !== bgmRate.last) { bgmRate(r); bgmRate.last = r }
+    // 餅の熱さ（冷めると灰色っぽく・熱いと湯気）と速さの線
+    const h = G.heat || 0; mochiMat.color.setRGB(lerp(0.74, 1, h), lerp(0.77, 0.97, h), lerp(0.82, 0.93, h))
+    if (h > 0.75 && stepN % 7 === 0) { tmpV.set(USU.x + rnd(-0.15, 0.15), MOCHI_TOP + 0.25, USU.z); burst(tmpV, 1, 'steam', 0.6, 0.05) }
+    const sp = $('spd'); if (sp) { sp.style.opacity = (G.spd * 0.9).toFixed(2); sp.style.transform = `rotate(${(stepN * 0.9) % 360}deg) scale(1.6)` }
+    const r = Math.round((1 + (0.5 / BEAT - 1) * 0.3) * 50) / 50; if (r !== bgmRate.last) { bgmRate(r); bgmRate.last = r }
   }
+  if (state !== 'play') { const sp = $('spd'); if (sp && sp.style.opacity !== '0') sp.style.opacity = '0'; if (state !== 'rage') mochiMat.color.setRGB(1, 0.97, 0.93) }
   renderer.render(scene, camera)
 }
 const dbg = {
@@ -1134,7 +1152,7 @@ addEventListener('pointerdown', () => { Snd.init(); if (state === 'title' && !Sn
 
 window.mochi = {
   get state() { return state }, get G() { return G }, get P() { return P }, get Q() { return Q }, get T() { return T }, set T(v) { T = v }, get el() { return el }, set el(v) { el = v },
-  get queue() { return queue }, swing, dbg, partnerDanger, partnerDangerSoon, startPlay, finish, toTitle, scene, camera, renderer, bot: null, DOWN, rankOf, get lastRes() { return lastRes },
+  get queue() { return queue }, swing, dbg, partnerDanger, partnerDangerSoon, startPlay, finish, toTitle, scene, camera, renderer, bot: null, get DOWN() { return DOWN }, get BEAT() { return BEAT }, rankOf, get lastRes() { return lastRes },
   toScreen(v) { const p = v.clone().project(camera); return { x: (p.x + 1) / 2 * canvas.clientWidth, y: (1 - p.y) / 2 * canvas.clientHeight } },
   usuXY() { return this.toScreen(new THREE.Vector3(USU.x, MOCHI_TOP, USU.z)) },
 }

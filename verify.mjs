@@ -125,7 +125,7 @@ await t('叩き続けると: 4回目で桶を振り上げて予兆→5回目で�
     seen.push(await p.evaluate(() => ({ st: window.mochi.state, react: window.mochi.Q.react, omen: !!window.mochi.Q.omen })))
     if (n === 4) {
       // 予兆: 桶を手に持って頭の上へ上げる。その後は怒りマークが出たまま、こちらをにらむ
-      await p.waitForFunction(() => window.mochi.Q.ph === 'react' && window.mochi.Q.t > 1.5, null, { timeout: 4000 })
+      await p.waitForFunction(() => window.mochi.Q.ph === 'react' && window.mochi.Q.t > 0.9, null, { timeout: 4000 })
       const up = await p.evaluate(() => window.__bucketY())
       expect(up > 1.2, '桶が上がっていない ' + up)
       await p.waitForFunction(() => window.mochi.Q.ph !== 'react', null, { timeout: 4000 })

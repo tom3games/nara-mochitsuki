@@ -3,10 +3,10 @@ window.TAG = '#高速餅つき遊戯'
 window.SITE = 'https://tom3games.com/play/nara-mochitsuki/'
 window.RANKS = [
   { min: 0, ja: '見習い職人', en: 'Apprentice' },
-  { min: 7500, ja: '一人前の職人', en: 'Journeyman' },
-  { min: 15000, ja: '奈良の名人', en: 'Master of Nara' },
-  { min: 25000, ja: '高速餅つきの神', en: 'God of Speed Pounding' },
-  { min: 39000, ja: '奈良の伝説', en: 'Legend of Nara' },
+  { min: 10000, ja: '一人前の職人', en: 'Journeyman' },
+  { min: 22000, ja: '奈良の名人', en: 'Master of Nara' },
+  { min: 36000, ja: '高速餅つきの神', en: 'God of Speed Pounding' },
+  { min: 57000, ja: '奈良の伝説', en: 'Legend of Nara' },
 ]
 window.TXT = {
   ja: {
@@ -16,8 +16,8 @@ window.TXT = {
     howT: '遊び方',
     how1: '杵を振る', how1s: '画面のどこでもタップ（PC はクリックかスペース）。一回で一つき',
     how2: '手が臼にある時は振らない', how2s: '相方は桶の水に手をつけて、前かがみになってから臼に手を入れる。手が引っこんだら振る',
-    how3: '注文をさばく', how3s: '五回ほどつくと一個できあがる。待たせたお客は帰る。手が抜けた直後のギリギリで振ると、ひとつきが重くて高く売れる',
-    howNote: '後半ほどお客が増え、相方も速くなる。鹿が来ると相方はよそ見をする。手を5回叩くと相方は帰る',
+    how3: '注文をさばく', how3s: '四回ほどつくと一個できあがる。つく間が空くと餅が冷めてのびない。待たせたお客は帰る。手が抜けた直後のギリギリで振ると、ひとつきが重くて高く売れる',
+    howNote: '相方の手の出し入れは拍子をとる。後半ほど拍が速くなり、お客も増える。鹿が来ると相方はよそ見をする。手を5回叩くと相方は帰る',
     howCredit: 'Audio: rubberduck / AntumDeluge / bart / PWL / Kenney / Kistol / StarNinjas / crueltyinc / eXpl0it3r / Scott Harding (CC0), Work With Sounds / Torsten Nilsson (CC BY 4.0)　Models: Kenney, Quaternius (CC0)',
     close: 'もどる', end: 'そこまで', endHome: '閉店',
     homeT: '相方が帰った', homeCut: '途中で閉店', homeSay: ['相方「手ぇは二本しかないんや。帰る」', '相方「餅はひとりでつけ」', '相方「もう知らん。桶は返さんでええ」'],
@@ -36,8 +36,8 @@ window.TXT = {
     howT: 'How to play',
     how1: 'Swing the mallet', how1s: 'Tap anywhere (Click or Space on PC). One tap, one pound',
     how2: 'Wait for the hand', how2s: 'Your partner wets his hand in the bucket and leans in before reaching into the mortar. Swing once the hand is out',
-    how3: 'Fill the orders', how3s: 'About five pounds make one mochi. Customers who wait too long leave. A close call right after the hand leaves sells higher',
-    howNote: 'More customers come later and your partner speeds up. When a deer shows up, he gets distracted. Hit his hand 5 times and he goes home',
+    how3: 'Fill the orders', how3s: 'About four pounds make one mochi. A pause lets it cool and it stops stretching. Customers who wait too long leave. A close call right after the hand leaves sells higher',
+    howNote: 'Your partner keeps a beat that gets faster, and more customers come. When a deer shows up, he gets distracted. Hit his hand 5 times and he goes home',
     howCredit: 'Audio: rubberduck / AntumDeluge / bart / PWL / Kenney / Kistol / StarNinjas / crueltyinc / eXpl0it3r / Scott Harding (CC0), Work With Sounds / Torsten Nilsson (CC BY 4.0)  Models: Kenney, Quaternius (CC0)',
     close: 'Back', end: 'Time!', endHome: 'Closed',
     homeT: 'Partner went home', homeCut: 'closed early', homeSay: ['Partner: "I only have two hands. I\'m out."', 'Partner: "Pound it yourself."', 'Partner: "Keep the bucket."'],
