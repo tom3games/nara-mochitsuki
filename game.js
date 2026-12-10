@@ -342,8 +342,9 @@ function swing() {
 // 相方（返し手）
 const Q = { ph: 'idle', t: 0 }
 // 経過の割合（後半ほど急に上がる）。相方の速さ・お客の間隔はこれで決まる
-// 一拍の長さ。最初から1秒に2回、終わりは1秒に3.6回。相方の手の出し入れも、杵の上げ下げも、この拍に合わせて速くなる
-const beatAt = e => lerp(0.5, 0.28, clamp(e / GAME_T, 0, 1))
+// 一拍の長さ。出だしは1拍0.64秒とゆっくりめ、25秒かけて元の速さに追いつき、終わりは1秒に3.6回。相方の手の出し入れも、杵の上げ下げも、この拍に合わせて速くなる
+const easeIn = e => 1 - clamp(e / 25, 0, 1)
+const beatAt = e => lerp(0.5, 0.28, clamp(e / GAME_T, 0, 1)) + 0.14 * easeIn(e)
 let BEAT = 0.5
 function setTempo() {
   BEAT = state === 'play' || state === 'rage' ? beatAt(el) : 0.5
@@ -618,7 +619,7 @@ function simStep(dt) {
     if (spawnT <= 0) {
       const n = el < 15 ? rint(1, 2) : rint(1, 3)
       addCustomer(n); if (el > 6) notify('new', L().ev.new[0], '+' + n + L().ev.new[1]); Snd.play('order', { vol: 0.35, rate: 1.2 })
-      spawnT = lerp(3.4, 1.5, clamp(el / GAME_T, 0, 1)) * rnd(0.8, 1.2)
+      spawnT = (lerp(3.4, 1.5, clamp(el / GAME_T, 0, 1)) + 0.8 * easeIn(el)) * rnd(0.8, 1.2)
     }
     while (events.length && el >= events[0].t) fireEvent(events.shift().k)
     // 待つお客
@@ -1085,7 +1086,7 @@ function render(d) {
     const h = G.heat || 0; mochiMat.color.setRGB(lerp(0.74, 1, h), lerp(0.77, 0.97, h), lerp(0.82, 0.93, h))
     if (h > 0.75 && stepN % 7 === 0) { tmpV.set(USU.x + rnd(-0.15, 0.15), MOCHI_TOP + 0.25, USU.z); burst(tmpV, 1, 'steam', 0.6, 0.05) }
     const sp = $('spd'); if (sp) { sp.style.opacity = (G.spd * 0.9).toFixed(2); sp.style.transform = `rotate(${(stepN * 0.9) % 360}deg) scale(1.6)` }
-    const r = Math.round((1 + (0.5 / BEAT - 1) * 0.3) * 50) / 50; if (r !== bgmRate.last) { bgmRate(r); bgmRate.last = r }
+    const r = Math.max(1, Math.round((1 + (0.5 / BEAT - 1) * 0.3) * 50) / 50); if (r !== bgmRate.last) { bgmRate(r); bgmRate.last = r }
   }
   if (state !== 'play') { const sp = $('spd'); if (sp && sp.style.opacity !== '0') sp.style.opacity = '0'; if (state !== 'rage') mochiMat.color.setRGB(1, 0.97, 0.93) }
   renderer.render(scene, camera)
